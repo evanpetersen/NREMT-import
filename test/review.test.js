@@ -68,6 +68,7 @@ test('final check shows totals, follows the choices, and sends nothing before th
   const text = () => e.$('#sendSummary').textContent.replace(/\s+/g, ' ');
   assert.match(text(), /2 records, 1.25 hours/);
   assert.equal(e.$('#reviewContinue').textContent, 'Send 2 records to NREMT');
+  assert.match(e.$('#recordsNote').textContent.replace(/\s+/g, ' '), /correct, in the right category and not already in NREMT/);
   e.set('.review-check', true);
   assert.match(text(), /3 records, 1.75 hours 2026-04-04 to 2026-04-06 Approved by Colorado 03 Trauma1h04 Medical0.5h05 Operations0.25h/);
   await wait(300);

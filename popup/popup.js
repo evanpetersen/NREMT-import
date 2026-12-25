@@ -387,6 +387,8 @@ function showStep3(selectedRecords) {
         <button id="retryBtn" class="btn primary">Retry</button>
       </div>
     </div>
+    <p class="friendly-note hidden" id="doneNote">Nice work! Please take a quick look at your NREMT transcript
+      to make sure everything arrived the way you expect.</p>
     <div id="doneBar" class="done-bar hidden">
       <span class="done-summary" id="doneSummary"></span>
       <button id="doneBtn" class="btn primary">Done</button>
@@ -564,6 +566,7 @@ async function startRun(selectedRecords, answers) {
   document.getElementById('errorBox').classList.add('hidden');
   document.getElementById('reviewBox').classList.add('hidden');
   document.getElementById('doneBar').classList.add('hidden');
+  document.getElementById('doneNote').classList.add('hidden');
   document.getElementById('backToConfigBtn').disabled = false;
   ['phase-tab', 'phase-check', 'phase-submit'].forEach(p => setPhase(p, ''));
 
@@ -783,6 +786,10 @@ function confirmSend(run, { candidates, matches, undecided, unreadable, answers 
       }).join('')}
       <hr class="divider">` : ''}
     <div id="sendSummary"></div>
+    <p class="friendly-note" id="recordsNote"><strong>A quick, friendly reminder 💙</strong><br>
+      This tool is here to save you typing, but your records are still yours to look after.
+      Please take a moment to make sure everything is correct, in the right category and
+      not already in NREMT. Thanks for double-checking!</p>
     <button id="reviewContinue" class="btn primary full"></button>
   `;
 
@@ -839,6 +846,7 @@ function finishRun(run, tabId, selectedRecords, failed, sentAny) {
       .catch(() => {});
   }
   if (!failed && sent) {
+    document.getElementById('doneNote').classList.remove('hidden');
     document.getElementById('donatePanel').classList.remove('hidden');
     document.getElementById('donateToggle').classList.add('active');
   }
