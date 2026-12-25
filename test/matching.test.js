@@ -49,11 +49,12 @@ test('two segments, one already in NREMT: only one is flagged', async () => {
   assert.equal(e.posts.length, 1);
 });
 
-test('different topic on the same day and hours: mentioned, sent by default', async () => {
+test('different topic on the same day and hours: asks, and skips by default', async () => {
   const e = await browser({ rows: [ROWS[0]], nremt: [inNremt('04/04/2026', '05 Operations', '0.5')] });
   await e.import(); e.submit();
   await until(() => e.shown('#reviewBox'));
   assert.match(e.$('#reviewBox').textContent, /listed in NREMT under "05 Operations"/);
+  assert.equal(e.$('.review-check').checked, false);
   e.$('#reviewContinue').click(); await e.done();
-  assert.equal(e.posts.length, 1);
+  assert.equal(e.posts.length, 0);
 });

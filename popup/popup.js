@@ -776,7 +776,7 @@ function confirmSend(run, { candidates, matches, undecided, unreadable, answers 
           : `Same day and hours, listed in NREMT under "${m.topic}"`;
         return `
         <label class="review-row">
-          <input type="checkbox" class="review-check" data-id="${h(r.id)}"${m.kind === 'similar' ? ' checked' : ''}>
+          <input type="checkbox" class="review-check" data-id="${h(r.id)}">
           <span>${h(r.description)}<br>
             <span class="review-why">${h(r.eventName)} · ${h(r.dateCompleted)} · ${h(r.hours)}h<br>${h(why)}</span></span>
         </label>`;
