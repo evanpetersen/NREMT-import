@@ -1,0 +1,6 @@
+node_modules/
+*.crx
+*.zip
+# Training exports contain personal records
+*.csv
+*.xlsx

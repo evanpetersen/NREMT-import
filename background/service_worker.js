@@ -15,3 +15,15 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
   { urls: ['https://education.nremt.org/*', 'https://my.nremt.org/*'] },
   ['requestHeaders', 'extraHeaders']
 );
+
+// Remember which records NREMT accepted. This lives here, not in the side
+// panel, so closing the panel mid-submission doesn't lose track of them.
+let writeQueue = Promise.resolve();
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg.action !== 'recordSuccess') return;
+  writeQueue = writeQueue.then(async () => {
+    const { submitted = {} } = await chrome.storage.session.get('submitted');
+    submitted[msg.id] = true;
+    await chrome.storage.session.set({ submitted });
+  }).catch(() => {});
+});
