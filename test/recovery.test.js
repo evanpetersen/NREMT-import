@@ -5,7 +5,7 @@ const { browser, wait, until, EDU, ROWS, SPLIT, A, titles, sent } = require('./h
 test('session expiry: Retry gets a new login and sends only the rest', async () => {
   let n = 0;
   const e = await browser({ rows: ROWS, server: (_p, auth) => ({ status: auth === 'Bearer token1' && ++n > 2 ? 401 : 200 }) });
-  await e.import(); e.submit();
+  await e.import(); await e.go();
   await until(() => e.shown('#errorBox'));
   e.$('#retryBtn').click(); await e.done();
   assert.deepEqual(sent(e), ['Class A', 'Class B', 'Class C']);
@@ -15,7 +15,7 @@ test('session expiry: Retry gets a new login and sends only the rest', async () 
 test('session expiry between identical segments does not flag the unsent one', async () => {
   let n = 0;
   const e = await browser({ rows: SPLIT, server: () => ({ status: ++n === 2 ? 401 : 200 }) });
-  await e.import(); e.submit();
+  await e.import(); await e.go();
   await until(() => e.shown('#errorBox'));
   e.$('#retryBtn').click(); await e.done();
   assert.equal(sent(e).length, 2);
@@ -24,7 +24,7 @@ test('session expiry between identical segments does not flag the unsent one', a
 test('rejections show the reason, and Retry sends only the failures', async () => {
   let bad = true;
   const e = await browser({ rows: ROWS, server: p => p.description === 'Class B' && bad ? { status: 400, body: '{"message":"Date outside cycle"}' } : { status: 200 } });
-  await e.import(); e.submit(); await e.done();
+  await e.import(); await e.go(); await e.done();
   assert.match(e.$('#serr-1').textContent, /Date outside cycle \(HTTP 400\)/);
   assert.match(e.$('#doneSummary').textContent, /2 submitted.*1 failed/);
   bad = false;
@@ -35,7 +35,7 @@ test('rejections show the reason, and Retry sends only the failures', async () =
 
 test('Back is blocked while sending', async () => {
   const e = await browser({ rows: ROWS, server: async () => { await wait(150); return { status: 200 }; } });
-  await e.import(); e.submit();
+  await e.import(); await e.go();
   await until(() => e.posts.length === 1);
   assert.equal(e.$('#backToConfigBtn').disabled, true);
   e.$('#backToConfigBtn').click();
@@ -46,10 +46,10 @@ test('Back is blocked while sending', async () => {
 
 test('panel closed mid-run: no second run, and sent records stay marked', async () => {
   const e = await browser({ rows: ROWS, server: async () => { await wait(500); return { status: 200 }; } });
-  await e.import(); e.submit();
+  await e.import(); await e.go();
   await until(() => e.posts.length === 1);
   e.killPanel(); await e.openPanel();
-  assert.equal(e.$$('tr.sent').length, 1);
+  assert.equal(e.$$('.record.sent').length, 1);
   e.submit();
   await until(() => e.shown('#errorBox'));
   assert.match(e.$('#errorMsg').textContent, /still running/);
@@ -60,7 +60,7 @@ test('panel closed mid-run: no second run, and sent records stay marked', async 
 
 test('NREMT tab closed mid-run: record in flight is caught on Retry', async () => {
   const e = await browser({ rows: ROWS, server: async () => { await wait(150); return { status: 200 }; } });
-  await e.import(); e.submit();
+  await e.import(); await e.go();
   await until(() => e.posts.length === 1);
   await wait(20); // Class B is now in flight; NREMT will still accept it
   e.closeTab(e.tabs.find(t => t.url === EDU));

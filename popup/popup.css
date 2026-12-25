@@ -213,58 +213,6 @@ main {
   background: #fff;
 }
 
-.table-wrap {
-  max-height: 340px;
-  overflow-y: auto;
-  border: 1px solid #dee2e6;
-  border-radius: 6px;
-  background: #fff;
-  margin-bottom: 10px;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-
-th {
-  position: sticky;
-  top: 0;
-  background: #f1f3f5;
-  padding: 6px 6px;
-  text-align: left;
-  font-weight: 600;
-  font-size: 11px;
-  border-bottom: 1px solid #dee2e6;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-td {
-  padding: 5px 6px;
-  border-bottom: 1px solid #f1f3f5;
-  vertical-align: middle;
-  overflow: hidden;
-}
-
-tr:last-child td { border-bottom: none; }
-tr:hover td { background: #f8f9fa; }
-
-.col-check  { width: 24px; }
-.col-date   { width: 72px; }
-.col-title  { width: 22%; }
-.col-topic  { width: 22%; }
-.col-cred   { width: 38px; }
-.col-appr   { width: auto; }
-
-.truncate {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  display: block;
-}
-
 .row-approved-by {
   width: 100%;
   padding: 2px 4px;
@@ -357,11 +305,37 @@ tr:hover td { background: #f8f9fa; }
 /* ── Skipped rows, review and failures ─────────────────────────────── */
 .plain-list { margin: 4px 0 0 18px; font-size: 12px; max-height: 120px; overflow-y: auto; }
 
-tr.sent td { color: #6c757d; background: #f1f8f4; }
-
-#reviewBox { max-height: 320px; overflow-y: auto; }
+#reviewBox { background: #fff; border-color: #1a56db; }
 .review-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; font-size: 12px; cursor: pointer; }
 .review-row input { margin-top: 2px; }
 .review-why { color: #6c757d; font-size: 11px; }
 
 .status-error { display: block; color: #dc3545; font-size: 11px; white-space: normal; }
+
+/* ── Record list (Step 2) ──────────────────────────────────────────── */
+.btn-link { background: none; border: none; padding: 0; color: #1a56db; font: inherit; font-size: 12px; cursor: pointer; }
+.btn-link:hover { text-decoration: underline; }
+
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; font-size: 12px; }
+.filter-bar input { width: 112px; padding: 3px 4px; border: 1px solid #ced4da; border-radius: 4px; font: inherit; background: #fff; }
+
+.select-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin-bottom: 6px; }
+.select-bar .btn-link + .btn-link { margin-left: 10px; }
+
+.record-list { border: 1px solid #dee2e6; border-radius: 6px; background: #fff; margin-bottom: 10px; }
+.record { display: flex; gap: 9px; align-items: flex-start; padding: 8px 10px; border-bottom: 1px solid #f1f3f5; }
+.record:last-child { border-bottom: none; }
+.record.sent { background: #f1f8f4; color: #6c757d; }
+.record-check { width: 14px; flex-shrink: 0; margin-top: 2px; }
+.record-body { flex: 1; min-width: 0; }
+.record-title { display: block; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.record-meta { color: #6c757d; font-size: 11px; line-height: 1.5; }
+.record-meta .btn-link { font-size: 11px; }
+.empty { padding: 16px; text-align: center; color: #6c757d; }
+
+.actions { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 10px 14px; background: #f8f9fa; border-top: 1px solid #dee2e6; }
+
+/* ── Final check (Step 3) ──────────────────────────────────────────── */
+.auth-error-box .summary-head { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.topic-hours { list-style: none; margin-bottom: 10px; font-size: 12px; }
+.topic-hours li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-top: 1px solid #f1f3f5; }

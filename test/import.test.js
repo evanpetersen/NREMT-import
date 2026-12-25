@@ -6,7 +6,7 @@ const { browser, tsPage, summaryHtml, until, DETAIL, ROWS, A } = require('./help
 test('importing from the credential detail page opens the summary', async () => {
   const e = await browser({ rows: ROWS, startUrl: DETAIL });
   await e.import();
-  assert.equal(e.$$('#recordsBody tr').length, 3);
+  assert.equal(e.$$('#recordsBody .record').length, 3);
 });
 
 test('choices survive Back, and the approver is remembered', async () => {
@@ -17,7 +17,7 @@ test('choices survive Back, and the approver is remembered', async () => {
   e.submit(); e.$('#backToConfigBtn').click();
   await until(() => e.$('#recordsBody'));
   assert.equal(e.$$('.row-check:checked').length, 2);
-  assert.equal(e.$('.row-approved-by').value, 'Utah');
+  assert.equal(e.$('#globalApprovedBy').value, 'Utah');
   const again = await browser({ rows: ROWS, local });
   await again.import();
   assert.equal(again.$('#globalApprovedBy').value, 'Utah');
@@ -26,7 +26,7 @@ test('choices survive Back, and the approver is remembered', async () => {
 test('unreadable rows are reported, not dropped silently', async () => {
   const e = await browser({ rows: [...ROWS, ['', 'No date', 'x', '1 hour(s)'], ['Apr 1, 2026', 'No hours', 'x', 'User Defined hour(s)']] });
   await e.import();
-  assert.equal(e.$$('#recordsBody tr').length, 3);
+  assert.equal(e.$$('#recordsBody .record').length, 3);
   assert.match(e.$('#skippedNotice').textContent, /2 rows.*No date.*No hours/s);
 });
 

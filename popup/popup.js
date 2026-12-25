@@ -1,3 +1,5 @@
+// Full names, exactly as NREMT's Add Course form lists them under
+// "State EMS Office" (approvedById 0). It submits the name, not a code.
 const APPROVED_BY_OPTIONS = [
   'Admin. for Strategic Preparedness and Response',
   'Air Force', 'Alabama', 'Alaska', 'American Samoa', 'Arizona', 'Arkansas',
@@ -15,22 +17,26 @@ const APPROVED_BY_OPTIONS = [
   'South Dakota', 'Tennessee', 'Texas', 'Trinidad and Tobago',
   'U.S. Department of Homeland Security', 'U.S. Department of Justice',
   'U.S. Department of State', 'U.S. Minor Outlying Islands', 'United Arab Emirates',
+  'Upper Sioux Community',
   'US Forest Service', 'US Wildland Fire Service', 'Utah', 'Vermont',
   'Veterans Health Administration', 'Virgin Islands', 'Virginia', 'Washington',
-  'West Virginia', 'Wisconsin', 'Wyoming',
+  'West Virginia', 'White House Medical Unit', 'Wisconsin', 'Wyoming',
 ];
 
 const TS_SUMMARY = 'fuseaction=c_pro_credentials.showUserCredentialSummary';
 const TS_DETAIL  = 'fuseaction=c_pro_credentials.showUserCredentialDetail';
 const TS_CREDENTIALS_URL = 'https://app.targetsolutions.com/tsapp/dashboard/pl_fb/index.cfm?fuseaction=c_pro_credentials.showAllUserCredentials';
 const NREMT_EDUCATION_URL = 'https://my.nremt.org/rwd/recertification/education';
-const DEFAULT_APPROVER = 'Colorado';
+
+const DEFAULT_APPROVER = 'Colorado'; // most users are there
 
 // Each record: { id, selected, approvedBy, dateCompleted, eventName, ... }
+// approvedBy is '' unless it was changed for that one record.
 let records    = [];
 let skipped    = [];   // rows TargetSolutions listed that we could not read
 let submitted  = {};   // record id -> true once NREMT accepted it
-let approver   = DEFAULT_APPROVER;
+let approver   = DEFAULT_APPROVER;   // remembered once changed
+let dateFilter = { from: '', to: '' };
 let tabWatcher = null;
 let currentRun = null;
 
@@ -47,10 +53,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const saved = await chrome.storage.local.get('approver');
   if (APPROVED_BY_OPTIONS.includes(saved.approver)) approver = saved.approver;
 
-  const stored = await chrome.storage.session.get(['records', 'skipped']);
+  const stored = await chrome.storage.session.get(['records', 'skipped', 'dateFilter']);
   if (stored.records && stored.records.length > 0) {
     records = stored.records;
     skipped = stored.skipped || [];
+    dateFilter = stored.dateFilter || dateFilter;
     await showStep2();
   } else {
     showStep1();
@@ -82,6 +89,14 @@ function stopTabWatcher() {
   tabWatcher = null;
 }
 
+function plural(n, word) { return `${n} ${word}${n === 1 ? '' : 's'}`; }
+
+function totalHours(list) {
+  return Math.round(list.reduce((sum, r) => sum + parseFloat(r.hours), 0) * 100) / 100;
+}
+
+function approverFor(record) { return record.approvedBy || approver; }
+
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 function saveRecords() { return chrome.storage.session.set({ records }); }
@@ -91,10 +106,11 @@ async function loadSubmitted() {
 }
 
 async function clearImport() {
-  await chrome.storage.session.remove(['records', 'skipped', 'submitted']);
+  await chrome.storage.session.remove(['records', 'skipped', 'submitted', 'dateFilter']);
   records = [];
   skipped = [];
   submitted = {};
+  dateFilter = { from: '', to: '' };
 }
 
 // ── Step 1: Import ─────────────────────────────────────────────────────────
@@ -188,7 +204,7 @@ async function importRecords(tab) {
     await clearImport();
     skipped = response.skipped || [];
     records = response.records.map((r, i) => ({
-      ...r, id: String(i), selected: true, approvedBy: approver,
+      ...r, id: String(i), selected: true, approvedBy: '',
     }));
     await chrome.storage.session.set({ records, skipped });
     await showStep2();
@@ -211,30 +227,25 @@ async function showStep2() {
         <ul class="plain-list">${skipped.map(s => `<li>${h(s.title)}: ${h(s.reason)}</li>`).join('')}</ul>
       </div>` : ''}
     <div class="global-bar">
-      <label for="globalApprovedBy">Approved By (all):</label>
+      <label for="globalApprovedBy">Approved by:</label>
       <select id="globalApprovedBy">${approvedByOptions(approver)}</select>
     </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th class="col-check">☑</th>
-            <th class="col-date">Date</th>
-            <th class="col-title">Title</th>
-            <th class="col-topic">Topic</th>
-            <th class="col-cred">Hrs</th>
-            <th class="col-appr">Approved By</th>
-          </tr>
-        </thead>
-        <tbody id="recordsBody"></tbody>
-      </table>
+    <div class="filter-bar">
+      <label>From <input type="date" id="dateFrom" value="${h(dateFilter.from)}"></label>
+      <label>To <input type="date" id="dateTo" value="${h(dateFilter.to)}"></label>
+      <button id="clearDates" class="btn-link">Clear</button>
     </div>
+    <div class="select-bar">
+      <span class="record-count" id="recordCount"></span>
+      <span>
+        <button id="selectAll" class="btn-link">Select all</button>
+        <button id="selectNone" class="btn-link">Select none</button>
+      </span>
+    </div>
+    <div class="record-list" id="recordsBody"></div>
     <div class="actions">
-      <div>
-        <button id="backBtn" class="btn secondary">← Back</button>
-        <span class="record-count" id="recordCount"></span>
-      </div>
-      <button id="submitBtn" class="btn primary">Submit to NREMT →</button>
+      <button id="backBtn" class="btn secondary">← Back</button>
+      <button id="submitBtn" class="btn primary">Review and send →</button>
     </div>
   `;
 
@@ -243,54 +254,102 @@ async function showStep2() {
   document.getElementById('globalApprovedBy').addEventListener('change', e => {
     approver = e.target.value;
     chrome.storage.local.set({ approver });
-    records.forEach(r => { if (!submitted[r.id]) r.approvedBy = approver; });
-    saveRecords();
     renderRows();
   });
+
+  const setDates = (from, to) => {
+    dateFilter = { from, to };
+    chrome.storage.session.set({ dateFilter });
+    renderRows();
+  };
+  const from = document.getElementById('dateFrom');
+  const to   = document.getElementById('dateTo');
+  from.addEventListener('change', () => setDates(from.value, to.value));
+  to.addEventListener('change', () => setDates(from.value, to.value));
+  document.getElementById('clearDates').addEventListener('click', () => {
+    from.value = '';
+    to.value = '';
+    setDates('', '');
+  });
+
+  const selectShown = (selected) => {
+    records.filter(inDateRange).forEach(r => { r.selected = selected; });
+    saveRecords();
+    renderRows();
+  };
+  document.getElementById('selectAll').addEventListener('click', () => selectShown(true));
+  document.getElementById('selectNone').addEventListener('click', () => selectShown(false));
 
   document.getElementById('backBtn').addEventListener('click', async () => {
     await clearImport();
     showStep1();
   });
 
-  document.getElementById('submitBtn').addEventListener('click', () => showStep3(getSelectedRecords()));
+  document.getElementById('submitBtn').addEventListener('click', () => {
+    showStep3(getSelectedRecords().map(r => ({ ...r, approvedBy: approverFor(r) })));
+  });
+}
+
+function inDateRange(r) {
+  return (!dateFilter.from || r.dateCompleted >= dateFilter.from) &&
+         (!dateFilter.to   || r.dateCompleted <= dateFilter.to);
 }
 
 function renderRows() {
-  document.getElementById('recordsBody').innerHTML = records.map((r, i) => {
+  const shown = records.filter(inDateRange);
+  const list = document.getElementById('recordsBody');
+  list.innerHTML = shown.map(r => {
     const sent = submitted[r.id];
+    const own  = r.approvedBy && r.approvedBy !== approver;
     return `
-    <tr${sent ? ' class="sent" title="Already submitted"' : ''}>
-      <td class="col-check">${sent ? '✓' : `<input type="checkbox" class="row-check" data-index="${i}"${r.selected ? ' checked' : ''}>`}</td>
-      <td class="col-date">${h(r.dateCompleted)}</td>
-      <td class="col-title"><span class="truncate" title="${h(r.description)}">${h(r.description)}</span></td>
-      <td class="col-topic"><span class="truncate" title="${h(r.eventName)}">${h(r.eventName)}</span></td>
-      <td class="col-cred">${h(r.hours)}</td>
-      <td class="col-appr">${sent ? 'Submitted' : `<select class="row-approved-by" data-index="${i}">${approvedByOptions(r.approvedBy)}</select>`}</td>
-    </tr>`;
-  }).join('');
+    <div class="record${sent ? ' sent' : ''}" data-id="${h(r.id)}">
+      ${sent ? '<span class="record-check">✓</span>'
+             : `<input type="checkbox" class="row-check record-check" id="check-${h(r.id)}"${r.selected ? ' checked' : ''}>`}
+      <div class="record-body">
+        <label class="record-title" for="check-${h(r.id)}">${h(r.description)}</label>
+        <div class="record-meta">${h(r.dateCompleted)} · ${h(r.hours)}h · ${h(r.eventName)}</div>
+        ${sent ? '<div class="record-meta">Submitted</div>' : `
+        <div class="record-meta">${own ? `Approved by ${h(r.approvedBy)} · ` : ''}<button class="btn-link change-approver">Change approver</button></div>`}
+      </div>
+    </div>`;
+  }).join('') || '<p class="empty">No records in this date range.</p>';
 
-  document.querySelectorAll('.row-check').forEach(cb => cb.addEventListener('change', () => {
-    records[cb.dataset.index].selected = cb.checked;
+  const recordOf = (el) => records.find(r => r.id === el.closest('.record').dataset.id);
+
+  list.querySelectorAll('.row-check').forEach(cb => cb.addEventListener('change', () => {
+    recordOf(cb).selected = cb.checked;
     saveRecords();
     updateRecordCount();
   }));
-  document.querySelectorAll('.row-approved-by').forEach(s => s.addEventListener('change', () => {
-    records[s.dataset.index].approvedBy = s.value;
-    saveRecords();
+  list.querySelectorAll('.change-approver').forEach(btn => btn.addEventListener('click', () => {
+    const record = recordOf(btn);
+    const select = document.createElement('select');
+    select.className = 'row-approved-by';
+    select.setAttribute('aria-label', `Approver for ${record.description}`);
+    select.innerHTML = `<option value="">Same as above</option>${approvedByOptions(record.approvedBy)}`;
+    select.addEventListener('change', () => {
+      record.approvedBy = select.value;
+      saveRecords();
+      renderRows();
+    });
+    btn.parentElement.replaceChildren(select);
+    select.focus();
   }));
   updateRecordCount();
 }
 
+// What will be sent: checked, inside the date range, and not sent already.
 function getSelectedRecords() {
-  return records.filter(r => r.selected && !submitted[r.id]);
+  return records.filter(r => r.selected && inDateRange(r) && !submitted[r.id]);
 }
 
 function updateRecordCount() {
-  const selected = getSelectedRecords().length;
+  const selected = getSelectedRecords();
+  const hidden = records.filter(r => !inDateRange(r)).length;
   document.getElementById('recordCount').textContent =
-    selected === records.length ? `${records.length} records` : `${selected} of ${records.length} selected`;
-  document.getElementById('submitBtn').disabled = selected === 0;
+    `${selected.length} of ${records.length} selected · ${totalHours(selected)}h` +
+    (hidden ? ` · ${hidden} outside dates` : '');
+  document.getElementById('submitBtn').disabled = selected.length === 0;
 }
 
 // ── Step 3: Submit ─────────────────────────────────────────────────────────
@@ -336,11 +395,11 @@ function showStep3(selectedRecords) {
     <button id="backToConfigBtn" class="btn secondary full">← Back to Configure</button>
   `;
 
-  // Kept across retries so nobody is asked about the same record twice.
-  const decisions = {};
+  // Kept across retries so nobody is asked the same thing twice.
+  const answers = { confirmed: false, send: {} };
 
   document.getElementById('retryBtn').addEventListener('click', () => {
-    startRun(selectedRecords, decisions);
+    startRun(selectedRecords, answers);
   });
   document.getElementById('backToConfigBtn').addEventListener('click', () => {
     endRun();
@@ -352,7 +411,7 @@ function showStep3(selectedRecords) {
     window.close();
   });
 
-  startRun(selectedRecords, decisions);
+  startRun(selectedRecords, answers);
 }
 
 // ── Step 3 display helpers ─────────────────────────────────────────────────
@@ -497,7 +556,7 @@ function endRun() {
   currentRun = null;
 }
 
-async function startRun(selectedRecords, decisions) {
+async function startRun(selectedRecords, answers) {
   endRun();
   const run = { id: `${Date.now()}-${Math.random()}`, cleanup: [] };
   currentRun = run;
@@ -509,7 +568,7 @@ async function startRun(selectedRecords, decisions) {
   ['phase-tab', 'phase-check', 'phase-submit'].forEach(p => setPhase(p, ''));
 
   try {
-    await runSubmission(run, selectedRecords, decisions);
+    await runSubmission(run, selectedRecords, answers);
   } catch (err) {
     if (err instanceof RunStopped || currentRun !== run) return;
     failRun(run, err.message);
@@ -526,7 +585,7 @@ function failRun(run, message) {
   showError(message);
 }
 
-async function runSubmission(run, selectedRecords, decisions) {
+async function runSubmission(run, selectedRecords, answers) {
   await loadSubmitted();
   checkRun(run);
   selectedRecords.forEach(r => setRecordStatus(r.id, submitted[r.id] ? 'success' : 'pending'));
@@ -545,16 +604,14 @@ async function runSubmission(run, selectedRecords, decisions) {
   const matches = table
     ? findExisting(candidates, table, records.filter(r => submitted[r.id]))
     : {};
-  const undecided = candidates.filter(r => matches[r.id] && !(r.id in decisions));
-  if (!table) {
-    await askUnverified(run);
-  } else if (undecided.length) {
-    await askAboutMatches(run, undecided, matches, decisions);
+  const undecided = candidates.filter(r => matches[r.id] && !(r.id in answers.send));
+  if (candidates.length && (!answers.confirmed || !table || undecided.length)) {
+    await confirmSend(run, { candidates, matches, undecided, unreadable: !table, answers });
   }
   setPhase('phase-check', 'done');
 
-  const toSend = candidates.filter(r => decisions[r.id] !== false);
-  candidates.filter(r => decisions[r.id] === false).forEach(r => setRecordStatus(r.id, 'skipped'));
+  const toSend = candidates.filter(r => answers.send[r.id] !== false);
+  candidates.filter(r => answers.send[r.id] === false).forEach(r => setRecordStatus(r.id, 'skipped'));
 
   // ── Phase 3: submit ───────────────────────────────────────────────────
   setPhase('phase-submit', 'active');
@@ -681,52 +738,75 @@ async function openEducationPage(run) {
   }
 }
 
-// ── Questions before sending ───────────────────────────────────────────────
+// ── Final check before sending ─────────────────────────────────────────────
 
-function askInReviewBox(run, html, onContinue) {
+function summaryHtml(list) {
+  if (!list.length) return '<p>Nothing is selected to send.</p>';
+  const group = (keyOf) => {
+    const groups = new Map();
+    list.forEach(r => groups.set(keyOf(r), [...(groups.get(keyOf(r)) || []), r]));
+    return [...groups].sort(([a], [b]) => a.localeCompare(b));
+  };
+  const dates = list.map(r => r.dateCompleted).sort();
+  const approvers = group(r => r.approvedBy);
+  return `
+    <p class="summary-head">${plural(list.length, 'record')}, ${plural(totalHours(list), 'hour')}</p>
+    <p>${h(dates[0])}${dates[0] === dates[dates.length - 1] ? '' : ` to ${h(dates[dates.length - 1])}`}<br>
+      Approved by ${approvers.map(([name, rs]) =>
+        `<strong>${h(name)}</strong>${approvers.length > 1 ? ` (${rs.length})` : ''}`).join(', ')}</p>
+    <ul class="topic-hours">${group(r => r.eventName).map(([topic, rs]) =>
+      `<li><span>${h(topic || 'No topic')}</span><span>${totalHours(rs)}h</span></li>`).join('')}</ul>`;
+}
+
+// One pause covering everything: possible repeats, and the totals to be sent.
+function confirmSend(run, { candidates, matches, undecided, unreadable, answers }) {
+  setProgress('Check the details, then send.');
+  const n = undecided.length;
   const box = document.getElementById('reviewBox');
-  box.innerHTML = html;
+  box.innerHTML = `
+    ${unreadable ? `
+      <p id="unreadableNote"><strong>Your NREMT transcript could not be read</strong>, so records already there can't be
+         pointed out. If your transcript is empty, it is safe to continue.</p>` : ''}
+    ${n ? `
+      <p><strong>${plural(n, 'record')} may already be in NREMT.</strong> Check the ones you still want to send.</p>
+      ${undecided.map(r => {
+        const m = matches[r.id];
+        const why = m.kind === 'same'
+          ? 'Same topic, day and hours'
+          : `Same day and hours, listed in NREMT under "${m.topic}"`;
+        return `
+        <label class="review-row">
+          <input type="checkbox" class="review-check" data-id="${h(r.id)}"${m.kind === 'similar' ? ' checked' : ''}>
+          <span>${h(r.description)}<br>
+            <span class="review-why">${h(r.eventName)} · ${h(r.dateCompleted)} · ${h(r.hours)}h<br>${h(why)}</span></span>
+        </label>`;
+      }).join('')}
+      <hr class="divider">` : ''}
+    <div id="sendSummary"></div>
+    <button id="reviewContinue" class="btn primary full"></button>
+  `;
+
+  const choices = () => Object.fromEntries(
+    Array.from(box.querySelectorAll('.review-check'), cb => [cb.dataset.id, cb.checked]));
+  const refresh = () => {
+    const send = { ...answers.send, ...choices() };
+    const list = candidates.filter(r => send[r.id] !== false);
+    document.getElementById('sendSummary').innerHTML = summaryHtml(list);
+    document.getElementById('reviewContinue').textContent =
+      list.length ? `Send ${plural(list.length, 'record')} to NREMT` : 'Finish without sending';
+  };
+  box.querySelectorAll('.review-check').forEach(cb => cb.addEventListener('change', refresh));
+  refresh();
   box.classList.remove('hidden');
+
   return new Promise((resolve, reject) => {
     run.cleanup.push(() => reject(new RunStopped()));
     document.getElementById('reviewContinue').addEventListener('click', () => {
-      onContinue();
+      Object.assign(answers.send, choices());
+      answers.confirmed = true;
       box.classList.add('hidden');
       resolve();
     });
-  });
-}
-
-function askUnverified(run) {
-  setProgress('Please check before continuing.');
-  return askInReviewBox(run, `
-    <p>Your NREMT transcript could not be read, so records that are already there can't be pointed out.
-       If your transcript is empty, it is safe to continue.</p>
-    <button id="reviewContinue" class="btn primary">Continue</button>
-  `, () => {});
-}
-
-function askAboutMatches(run, undecided, matches, decisions) {
-  setProgress('Some records may already be in NREMT.');
-  const n = undecided.length;
-  return askInReviewBox(run, `
-    <p><strong>${n} record${n === 1 ? ' looks' : 's look'} like ${n === 1 ? 'one' : 'ones'} already in NREMT.</strong>
-       Check the ones you still want to send.</p>
-    ${undecided.map(r => {
-      const m = matches[r.id];
-      const why = m.kind === 'same'
-        ? 'Same topic, day and hours'
-        : `Same day and hours, listed in NREMT under "${m.topic}"`;
-      return `
-      <label class="review-row">
-        <input type="checkbox" class="review-check" data-id="${h(r.id)}"${m.kind === 'similar' ? ' checked' : ''}>
-        <span>${h(r.description)}<br>
-          <span class="review-why">${h(r.eventName)} · ${h(r.dateCompleted)} · ${h(r.hours)}h<br>${h(why)}</span></span>
-      </label>`;
-    }).join('')}
-    <button id="reviewContinue" class="btn primary">Continue</button>
-  `, () => {
-    document.querySelectorAll('.review-check').forEach(cb => { decisions[cb.dataset.id] = cb.checked; });
   });
 }
 

@@ -113,6 +113,8 @@ async function browser({ rows = [], nremt = [], server, loggedIn = true, startUr
   await env.openPanel();
   env.import = async () => { await until(() => env.shown('#importBtn')); env.$('#importBtn').click(); await until(() => env.$('#recordsBody')); };
   env.submit = () => env.$('#submitBtn').click();
+  env.send = async () => { await until(() => env.shown('#reviewBox')); env.$('#reviewContinue').click(); };
+  env.go = async () => { env.submit(); await env.send(); };
   env.done = () => until(() => env.shown('#doneBar'));
   return env;
 }

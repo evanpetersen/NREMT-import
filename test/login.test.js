@@ -9,7 +9,7 @@ test('an open edit-course page is never reloaded', async () => {
   const edit = e.open(EDU + '/edit-course/1'); edit.active = false;
   await wait(80);
   const loadedAt = edit.loadedAt;
-  await e.import(); e.submit(); await e.done();
+  await e.import(); await e.go(); await e.done();
   assert.equal(edit.loadedAt, loadedAt);
   assert.equal(e.posts.length, 3);
 });
@@ -22,16 +22,7 @@ test('logged out: waits for login, then continues', async () => {
   assert.ok(!e.shown('#errorBox')); assert.equal(e.posts.length, 0);
   e.loggedIn = true;
   e.load(e.tabs.find(t => t.url === LOGIN), 'https://my.nremt.org/dashboard'); // not the page we need
-  await e.done();
-  assert.equal(e.posts.length, 3);
-});
-
-test('unreadable transcript: asks before sending', { timeout: 30000 }, async () => {
-  const e = await browser({ rows: ROWS, readable: false });
-  await e.import(); e.submit();
-  await until(() => e.shown('#reviewBox'), 20000);
-  assert.equal(e.posts.length, 0);
-  e.$('#reviewContinue').click(); await e.done();
+  await e.send(); await e.done();
   assert.equal(e.posts.length, 3);
 });
 
