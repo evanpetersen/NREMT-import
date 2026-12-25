@@ -1,0 +1,61 @@
+{
+"update_url": "https://clients2.google.com/service/update2/crx",
+
+  "manifest_version": 3,
+  "name": "TargetSolutions NREMT Education Import",
+  "version": "1.0.0",
+  "description": "Sync continuing education records from TargetSolutions directly into your NREMT recertification account in one guided workflow.",
+  "minimum_chrome_version": "114",
+
+  "permissions": ["storage", "tabs", "scripting", "sidePanel", "webRequest"],
+  "host_permissions": [
+    "https://app.targetsolutions.com/*",
+    "https://my.nremt.org/*",
+    "https://education.nremt.org/*"
+  ],
+
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+
+  "background": {
+    "service_worker": "background/service_worker.js"
+  },
+
+  "side_panel": {
+    "default_path": "popup/popup.html"
+  },
+
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_title": "TSNREMTSync"
+  },
+
+  "content_scripts": [
+    {
+      "matches": ["https://app.targetsolutions.com/*"],
+      "js": ["content_scripts/targetsolutions.js"]
+    },
+    {
+      "matches": ["https://my.nremt.org/*"],
+      "js": ["content_scripts/nremt_interceptor.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://my.nremt.org/*"],
+      "js": ["content_scripts/nremt_submit.js"],
+      "run_at": "document_idle"
+    }
+  ],
+
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

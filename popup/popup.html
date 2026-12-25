@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TargetSolutions NREMT Education Import</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <span class="logo">TS → NREMT</span>
+    <div class="header-right">
+      <span id="stepIndicator" class="step-indicator"></span>
+      <button id="donateToggle" class="btn-donate" title="Support this extension">❤ Support</button>
+    </div>
+  </header>
+
+  <!-- Donation panel — hidden until toggled or shown at completion -->
+  <div id="donatePanel" class="donate-panel hidden">
+    <div class="donate-inner">
+      <p class="donate-title">Enjoying the extension?</p>
+      <p class="donate-sub">If this saved you time, consider buying me a coffee.</p>
+      <img src="../icons/venmo-qr.png" alt="Venmo QR code for @emt-recert" class="donate-qr" />
+      <a href="https://venmo.com/emt-recert" target="_blank" class="btn primary btn-venmo">Open Venmo — @emt-recert</a>
+    </div>
+  </div>
+
+  <main id="content">
+    <div class="loading">Loading...</div>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>
