@@ -337,6 +337,9 @@ main {
 
 .friendly-note { background: #eef4ff; border-radius: 6px; padding: 9px 11px; margin-bottom: 10px; font-size: 12px; line-height: 1.5; color: #1e3a6e; }
 
+.friendly-note p { margin: 4px 0; }
+.friendly-note ol { margin: 4px 0 4px 18px; }
+
 /* ── Final check (Step 3) ──────────────────────────────────────────── */
 .auth-error-box .summary-head { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
 .topic-hours { list-style: none; margin-bottom: 10px; font-size: 12px; }

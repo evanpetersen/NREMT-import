@@ -27,6 +27,7 @@ const TS_SUMMARY = 'fuseaction=c_pro_credentials.showUserCredentialSummary';
 const TS_DETAIL  = 'fuseaction=c_pro_credentials.showUserCredentialDetail';
 const TS_CREDENTIALS_URL = 'https://app.targetsolutions.com/tsapp/dashboard/pl_fb/index.cfm?fuseaction=c_pro_credentials.showAllUserCredentials';
 const NREMT_EDUCATION_URL = 'https://my.nremt.org/rwd/recertification/education';
+const NREMT_ASSIGN_URL    = 'https://my.nremt.org/rwd/recertification/education/manageassignments';
 
 const DEFAULT_APPROVER = 'Colorado'; // most users are there
 
@@ -387,8 +388,18 @@ function showStep3(selectedRecords) {
         <button id="retryBtn" class="btn primary">Retry</button>
       </div>
     </div>
-    <p class="friendly-note hidden" id="doneNote">Nice work! Please take a quick look at your NREMT transcript
-      to make sure everything arrived the way you expect.</p>
+    <div class="friendly-note hidden" id="doneNote">
+      <strong>One last step: assign your courses</strong>
+      <p>NREMT needs you to choose which category each course counts toward. On the
+        Manage Education page:</p>
+      <ol>
+        <li>Open a category, such as Airway.</li>
+        <li>Pick a course from the list and check the credits.</li>
+        <li>Click <strong>Assign</strong>, then repeat for your other courses.</li>
+      </ol>
+      <p>While you're there, please make sure everything looks right. You know your records best! 💙</p>
+      <button id="assignBtn" class="btn-link">Open the Manage Education page</button>
+    </div>
     <div id="doneBar" class="done-bar hidden">
       <span class="done-summary" id="doneSummary"></span>
       <button id="doneBtn" class="btn primary">Done</button>
@@ -406,6 +417,9 @@ function showStep3(selectedRecords) {
   document.getElementById('backToConfigBtn').addEventListener('click', () => {
     endRun();
     showStep2();
+  });
+  document.getElementById('assignBtn').addEventListener('click', () => {
+    chrome.tabs.create({ url: NREMT_ASSIGN_URL });
   });
   document.getElementById('doneBtn').addEventListener('click', async () => {
     endRun();
@@ -821,7 +835,7 @@ function confirmSend(run, { candidates, matches, undecided, unreadable, answers 
 
 function finishRun(run, tabId, selectedRecords, failed, sentAny) {
   if (currentRun !== run) return;
-  endRun(); // also stops watching the tab, which is about to be reloaded
+  endRun(); // also stops watching the tab, which is about to change page
 
   const sent = selectedRecords.filter(r => submitted[r.id]).length;
   const notSent = selectedRecords.length - sent - failed;
@@ -839,14 +853,13 @@ function finishRun(run, tabId, selectedRecords, failed, sentAny) {
     showError('The reason is shown under each failed record. Retry sends only the ones that failed.', 'Retry failed');
   }
 
-  // Show the refreshed transcript so the user can verify.
-  if (sentAny) {
-    chrome.tabs.update(tabId, { active: true })
-      .then(() => chrome.tabs.reload(tabId))
-      .catch(() => {});
+  // Take the user to the page where courses are assigned to categories. After a
+  // failure stay put, so Retry comes first; the button in the note still works.
+  document.getElementById('doneNote').classList.remove('hidden');
+  if (sentAny && !failed) {
+    chrome.tabs.update(tabId, { url: NREMT_ASSIGN_URL, active: true }).catch(() => {});
   }
   if (!failed && sent) {
-    document.getElementById('doneNote').classList.remove('hidden');
     document.getElementById('donatePanel').classList.remove('hidden');
     document.getElementById('donateToggle').classList.add('active');
   }

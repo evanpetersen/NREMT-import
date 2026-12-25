@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TargetSolutions NREMT Education Import",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Sync continuing education records from TargetSolutions directly into your NREMT recertification account in one guided workflow.",
   "minimum_chrome_version": "114",
 
