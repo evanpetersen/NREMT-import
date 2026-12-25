@@ -359,6 +359,18 @@ function showStep3(selectedRecords) {
   setStep(3, 'Submit');
 
   document.getElementById('content').innerHTML = `
+    <div class="friendly-note hidden" id="doneNote">
+      <strong>One last step: assign your courses</strong>
+      <p>NREMT needs you to choose which category each course counts toward. On the
+        Manage Education page:</p>
+      <ol>
+        <li>Open a category, such as Airway.</li>
+        <li>Pick a course from the list and check the credits.</li>
+        <li>Click <strong>Assign</strong>, then repeat for your other courses.</li>
+      </ol>
+      <p>While you're there, please make sure everything looks right. You know your records best! 💙</p>
+      <button id="assignBtn" class="btn-link">Open the Manage Education page</button>
+    </div>
     <div class="phase-list" id="phaseList">
       <div class="phase-row" id="phase-tab">
         <span class="phase-icon">○</span><span>Opening NREMT Education page</span>
@@ -387,18 +399,6 @@ function showStep3(selectedRecords) {
       <div class="btn-row">
         <button id="retryBtn" class="btn primary">Retry</button>
       </div>
-    </div>
-    <div class="friendly-note hidden" id="doneNote">
-      <strong>One last step: assign your courses</strong>
-      <p>NREMT needs you to choose which category each course counts toward. On the
-        Manage Education page:</p>
-      <ol>
-        <li>Open a category, such as Airway.</li>
-        <li>Pick a course from the list and check the credits.</li>
-        <li>Click <strong>Assign</strong>, then repeat for your other courses.</li>
-      </ol>
-      <p>While you're there, please make sure everything looks right. You know your records best! 💙</p>
-      <button id="assignBtn" class="btn-link">Open the Manage Education page</button>
     </div>
     <div id="doneBar" class="done-bar hidden">
       <span class="done-summary" id="doneSummary"></span>
@@ -856,6 +856,7 @@ function finishRun(run, tabId, selectedRecords, failed, sentAny) {
   // Take the user to the page where courses are assigned to categories. After a
   // failure stay put, so Retry comes first; the button in the note still works.
   document.getElementById('doneNote').classList.remove('hidden');
+  document.getElementById('content').scrollTop = 0;
   if (sentAny && !failed) {
     chrome.tabs.update(tabId, { url: NREMT_ASSIGN_URL, active: true }).catch(() => {});
   }
